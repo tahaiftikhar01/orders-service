@@ -38,6 +38,12 @@ data "aws_iam_policy_document" "api_task" {
     actions   = ["kms:Decrypt"]
     resources = [aws_kms_key.config.arn]
   }
+
+  statement {
+    sid       = "ReadDbPassword"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_secretsmanager_secret.db_password.arn]
+  }
 }
 
 resource "aws_iam_role_policy" "api_task" {
