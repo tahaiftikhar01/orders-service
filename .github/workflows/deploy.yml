@@ -1,0 +1,56 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Self-hosted runner inside the VPC so migrations can reach RDS.
+    runs-on: [self-hosted, orders-vpc]
+    environment: prod
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.DEPLOY_ROLE_ARN }}
+          aws-region: eu-central-1
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        run: |
+          IMAGE="${{ steps.ecr.outputs.registry }}/orders-api:${{ github.sha }}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Run database migrations
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATIONS_DATABASE_URL }}
+        run: |
+          pip install "psycopg[binary]==3.2.3"
+          python scripts/migrate.py
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform apply (rolls the ECS service)
+        working-directory: infra
+        env:
+          TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+          TF_VAR_certificate_arn: ${{ secrets.CERTIFICATE_ARN }}
+        run: |
+          terraform init -input=false
+          terraform apply -input=false -auto-approve -var "image_tag=${{ github.sha }}"
+
+      - name: Wait for the service to settle
+        run: aws ecs wait services-stable --cluster orders-prod --services api
