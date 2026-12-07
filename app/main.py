@@ -25,7 +25,7 @@ class OrderIn(BaseModel):
     amount_cents: int
 
 
-@app.get("/health")
+@app.get("/healthz")
 def health():
     with pool.connection() as conn:
         conn.execute("SELECT 1")
