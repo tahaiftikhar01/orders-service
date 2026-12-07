@@ -39,10 +39,13 @@ resource "aws_ecs_task_definition" "api" {
         { name = "DB_HOST", value = aws_db_instance.orders.address },
         { name = "DB_NAME", value = "orders" },
         { name = "DB_USER", value = var.db_username },
-        { name = "DB_PASSWORD", value = var.db_password },
         { name = "DB_POOL_SIZE", value = tostring(var.db_pool_size) },
         { name = "CONFIG_BUCKET", value = aws_s3_bucket.config.bucket },
         { name = "CONFIG_KEY", value = "api/app.yaml" },
+      ]
+
+      secrets = [
+        { name = "DB_PASSWORD", valueFrom = aws_secretsmanager_secret.db_password.arn },
       ]
 
       logConfiguration = {
