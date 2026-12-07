@@ -35,7 +35,7 @@ variable "db_password" {
 variable "db_pool_size" {
   type        = number
   description = "Database connections held by each API task"
-  default     = 10
+  default     = 30
 }
 
 variable "api_desired_count" {
