@@ -23,6 +23,7 @@ app = FastAPI(lifespan=lifespan)
 class OrderIn(BaseModel):
     customer_email: str
     amount_cents: int
+    currency: str = "EUR"
 
 
 @app.get("/health")
@@ -38,9 +39,9 @@ def create_order(order: OrderIn):
         raise HTTPException(status_code=422, detail="amount over limit")
     with pool.connection() as conn:
         row = conn.execute(
-            "INSERT INTO orders (customer_email, amount_cents, status) "
-            "VALUES (%s, %s, 'pending') RETURNING id",
-            (order.customer_email, order.amount_cents),
+            "INSERT INTO orders (customer_email, amount_cents, currency, status) "
+            "VALUES (%s, %s, %s, 'pending') RETURNING id",
+            (order.customer_email, order.amount_cents, order.currency.upper()),
         ).fetchone()
     return {"id": row[0], "status": "pending"}
 
@@ -49,7 +50,7 @@ def create_order(order: OrderIn):
 def get_order(order_id: int):
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT id, customer_email, amount_cents, status, created_at "
+            "SELECT id, customer_email, amount_cents, status, created_at, currency "
             "FROM orders WHERE id = %s",
             (order_id,),
         ).fetchone()
@@ -61,4 +62,5 @@ def get_order(order_id: int):
         "amount_cents": row[2],
         "status": row[3],
         "created_at": row[4].isoformat(),
+        "currency": row[5],
     }
